@@ -1,10 +1,12 @@
-/.idea/
-/.vscode/
-/backend/.env
-/backend/.venv
+.idea/
+.vscode/
+backend/.env
+backend/.venv
 frontend/shelf/
 frontend/workspace.xml
 frontend/httpRequests/
 frontend/queries/
 frontend/dataSources/
 frontend/dataSources.local.xml
+.DS_Store
+**/.DS_Store
