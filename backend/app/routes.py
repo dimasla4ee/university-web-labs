@@ -23,7 +23,7 @@ def _value_error_to_http(e: ValueError) -> HTTPException:
     if "не найден" in msg:
         return HTTPException(status_code=404, detail=str(e))
     if "недостаточно" in msg:
-        return HTTPException(status_code=409, detail=str(e))
+        return HTTPException(status_code=400, detail=str(e))
     if "положительн" in msg or "хотя бы один" in msg:
         return HTTPException(status_code=422, detail=str(e))
     return HTTPException(status_code=400, detail=str(e))

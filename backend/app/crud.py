@@ -135,51 +135,39 @@ async def create_order(
 
             for pid in product_ids:
                 row = await conn.fetchrow(
-                    """
-                    SELECT id, price, stock_count
-                    FROM products
-                    WHERE id = $1
-                    FOR UPDATE
-                    """,
+                    "SELECT id, price, stock_count FROM products WHERE id = $1 FOR UPDATE",
                     pid,
                 )
                 if row is None:
                     raise ValueError(f"Товар с id={pid} не найден")
-
                 qty = merged[pid]
                 if row["stock_count"] < qty:
                     raise ValueError(
                         f"Недостаточно товара id={pid} на складе: "
                         f"запрошено {qty}, доступно {row['stock_count']}"
                     )
-
                 price = float(row["price"])
                 total_price += price * qty
                 line_items.append((pid, qty, price))
 
+            for pid, qty, _ in line_items:
+                await conn.execute(
+                    "UPDATE products SET stock_count = stock_count - $1 WHERE id = $2",
+                    qty, pid,
+                )
+
             order_id = await conn.fetchval(
-                """
-                INSERT INTO orders (customer_name, customer_email, total_price)
-                VALUES ($1, $2, $3)
-                RETURNING id
-                """,
-                customer_name,
-                customer_email,
-                total_price,
+                "INSERT INTO orders (customer_name, customer_email, total_price) "
+                "VALUES ($1, $2, $3) RETURNING id",
+                customer_name, customer_email, total_price,
             )
 
             for pid, qty, price in line_items:
                 await conn.execute(
-                    """
-                    INSERT INTO order_items
-                        (order_id, product_id, quantity, price_at_purchase)
-                    VALUES ($1, $2, $3, $4)
-                    """,
+                    "INSERT INTO order_items "
+                    "(order_id, product_id, quantity, price_at_purchase) "
+                    "VALUES ($1, $2, $3, $4)",
                     order_id, pid, qty, price,
-                )
-                await conn.execute(
-                    "UPDATE products SET stock_count = stock_count - $1 WHERE id = $2",
-                    qty, pid,
                 )
 
             return order_id
