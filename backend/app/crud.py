@@ -1,8 +1,8 @@
 from __future__ import annotations
-
 import json
 import asyncpg
 from app.database import db
+
 
 async def get_categories() -> list[dict]:
     query = """
@@ -15,6 +15,7 @@ async def get_categories() -> list[dict]:
     async with db.pool.acquire() as conn:
         rows = await conn.fetch(query)
     return [dict(r) for r in rows]
+
 
 async def get_products(
     category_id: int | None = None,
@@ -110,6 +111,7 @@ async def get_product_by_id(product_id: int) -> dict | None:
         result["tags"] = json.loads(result["tags"])
     return result
 
+
 async def create_order(
     customer_name: str,
     customer_email: str | None,
@@ -171,3 +173,28 @@ async def create_order(
                 )
 
             return order_id
+
+
+async def create_product(
+    category_id: int,
+    title: str,
+    price: float,
+    description: str | None,
+    stock_count: int,
+) -> int:
+    async with db.pool.acquire() as conn:
+        exists = await conn.fetchval(
+            "SELECT 1 FROM categories WHERE id = $1", category_id
+        )
+        if not exists:
+            raise ValueError(f"Категория с id={category_id} не найдена")
+
+        product_id = await conn.fetchval(
+            """
+            INSERT INTO products (category_id, title, price, description, stock_count)
+            VALUES ($1, $2, $3, $4, $5)
+            RETURNING id
+            """,
+            category_id, title, price, description, stock_count,
+        )
+        return product_id

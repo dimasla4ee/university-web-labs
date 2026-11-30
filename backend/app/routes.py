@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, EmailStr
 from typing import Optional
-
 from app import crud
+
 
 router = APIRouter(prefix="/api", tags=["cinema"])
 
@@ -16,6 +16,13 @@ class OrderCreateIn(BaseModel):
     customer_name: str = Field(..., min_length=1, max_length=150)
     customer_email: Optional[EmailStr] = None
     items: list[OrderItemIn] = Field(..., min_length=1)
+
+class ProductCreateIn(BaseModel):
+    category_id: int = Field(..., gt=0)
+    title: str = Field(..., min_length=1, max_length=200)
+    price: float = Field(..., ge=0)
+    description: Optional[str] = Field(..., max_length=5000)
+    stock_count: int = Field(0, gt=0)
 
 
 def _value_error_to_http(e: ValueError) -> HTTPException:
@@ -81,3 +88,18 @@ async def create_order(payload: OrderCreateIn):
     except ValueError as e:
         raise _value_error_to_http(e)
     return {"order_id": order_id, "status": "created"}
+
+
+@router.post("/products", status_code=201)
+async def create_product(payload: ProductCreateIn):
+    try:
+        product_id = await crud.create_product(
+            category_id=payload.category_id,
+            title=payload.title,
+            price=payload.price,
+            description=payload.description,
+            stock_count=payload.stock_count,
+        )
+    except ValueError as e:
+        raise _value_error_to_http(e)
+    return {"product_id": product_id, "status": "created"}
