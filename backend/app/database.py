@@ -3,7 +3,9 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 import logging
+import logging
 
+logger = logging.getLogger(__name__)
 logger = logging.getLogger(__name__)
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 load_dotenv()
@@ -16,6 +18,9 @@ DB_CONFIG = {
     "user": os.environ.get("DB_USER", "cinema_app"),
     "password": os.environ["DB_PASSWORD"],
 }
+MIN_CONNECTIONS = 2
+MAX_CONNECTIONS = 10
+
 MIN_CONNECTIONS = 2
 MAX_CONNECTIONS = 10
 
@@ -37,7 +42,7 @@ class Database:
             )
         except Exception as e:
             logger.critical(
-                "Не удалось создать пул соединений PostgreSQL: %s", e,
+                "PostgreSQL connection pool failed to create: %s", e,
                 exc_info=True,
             )
             raise
@@ -55,4 +60,14 @@ class Database:
                 )
 
                 
+            try:
+                await cls.pool.close()
+                logger.info("PostgreSQL connection pool was closed")
+            except Exception as e:
+                logger.critical(
+                    "Failed to create PostgreSQL connection pool: %s", e,
+                    exc_info=True,
+                )
+
+
 db = Database()
