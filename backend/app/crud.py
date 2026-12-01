@@ -2,6 +2,9 @@ from __future__ import annotations
 import json
 import asyncpg
 from app.database import db
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 async def get_categories() -> list[dict]:
@@ -140,10 +143,17 @@ async def create_order(
                     "SELECT id, price, stock_count FROM products WHERE id = $1 FOR UPDATE",
                     pid,
                 )
+
                 if row is None:
+                    logger.warning("Product not found: product_id=%d", pid)
                     raise ValueError(f"Товар с id={pid} не найден")
+                
                 qty = merged[pid]
                 if row["stock_count"] < qty:
+                    logger.warning(
+                        "Insufficient stock: product_id=%d requested=%d available=%d",
+                        pid, qty, row["stock_count"],
+                    )
                     raise ValueError(
                         f"Недостаточно товара id={pid} на складе: "
                         f"запрошено {qty}, доступно {row['stock_count']}"
@@ -172,6 +182,10 @@ async def create_order(
                     order_id, pid, qty, price,
                 )
 
+            logger.info(
+                "Order created: order_id=%s customer=%s items=%d total=%.2f",
+                order_id, customer_name, len(line_items), total_price,
+            )
             return order_id
 
 

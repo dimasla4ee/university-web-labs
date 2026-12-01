@@ -10,3 +10,4 @@ frontend/dataSources/
 frontend/dataSources.local.xml
 .DS_Store
 **/.DS_Store
+logs/

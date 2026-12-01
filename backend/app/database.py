@@ -2,9 +2,12 @@ import asyncpg
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+import logging
 
+logger = logging.getLogger(__name__)
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 load_dotenv()
+
 
 DB_CONFIG = {
     "host": os.environ.get("DB_HOST", "192.168.56.3"),
@@ -13,23 +16,43 @@ DB_CONFIG = {
     "user": os.environ.get("DB_USER", "cinema_app"),
     "password": os.environ["DB_PASSWORD"],
 }
+MIN_CONNECTIONS = 2
+MAX_CONNECTIONS = 10
+
 
 class Database:
     pool: asyncpg.Pool = None
 
     @classmethod
     async def connect(cls):
-        cls.pool = await asyncpg.create_pool(
-            min_size=2,
-            max_size=10,
-            **DB_CONFIG
-        )
-        print("Пул соединений с PostgreSQL создан")
+        try:
+            cls.pool = await asyncpg.create_pool(
+                min_size=MIN_CONNECTIONS,
+                max_size=MAX_CONNECTIONS,
+                **DB_CONFIG
+            )
+            logger.info(
+                "PostgreSQL pool created: host=%s db=%s min=%d max=%d",
+                DB_CONFIG["host"], DB_CONFIG["database"], 2, 10,
+            )
+        except Exception as e:
+            logger.critical(
+                "Не удалось создать пул соединений PostgreSQL: %s", e,
+                exc_info=True,
+            )
+            raise
 
     @classmethod
     async def disconnect(cls):
         if cls.pool:
-            await cls.pool.close()
-            print("Пул соединений закрыт")
+            try:
+                await cls.pool.close()
+                logger.info("PostgreSQL connection pool was closed")
+            except Exception as e:
+                logger.critical(
+                    "Failed to create PostgreSQL connection pool: %s", e,
+                    exc_info=True,
+                )
 
+                
 db = Database()

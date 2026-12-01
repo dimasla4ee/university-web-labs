@@ -17,6 +17,7 @@ class OrderCreateIn(BaseModel):
     customer_email: Optional[EmailStr] = None
     items: list[OrderItemIn] = Field(..., min_length=1)
 
+
 class ProductCreateIn(BaseModel):
     category_id: int = Field(..., gt=0)
     title: str = Field(..., min_length=1, max_length=200)
