@@ -23,8 +23,8 @@ class ProductCreateIn(BaseModel):
     category_id: int = Field(..., gt=0)
     title: str = Field(..., min_length=1, max_length=200)
     price: float = Field(..., ge=0)
-    description: Optional[str] = Field(..., max_length=5000)
-    stock_count: int = Field(0, gt=0)
+    description: Optional[str] = Field(None, max_length=5000)
+    stock_count: int = Field(0, ge=0)
 
 
 @router.get("/categories")
