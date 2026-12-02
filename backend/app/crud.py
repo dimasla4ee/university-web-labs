@@ -3,6 +3,7 @@ import json
 import asyncpg
 from app.database import db
 import logging
+from app.exceptions import NotFoundError, BadRequestError, UnprocessableError
 
 logger = logging.getLogger(__name__)
 
@@ -121,14 +122,14 @@ async def create_order(
     items: list[dict],
 ) -> int:
     if not items:
-        raise ValueError("Заказ должен содержать хотя бы один товар")
+        raise UnprocessableError("Заказ должен содержать хотя бы один товар")
 
     merged: dict[int, int] = {}
     for item in items:
         pid = item["product_id"]
         qty = item["quantity"]
         if qty <= 0:
-            raise ValueError(f"Количество товара {pid} должно быть положительным")
+            raise UnprocessableError(f"Количество товара {pid} должно быть положительным")
         merged[pid] = merged.get(pid, 0) + qty
 
     async with db.pool.acquire() as conn:
@@ -146,7 +147,7 @@ async def create_order(
 
                 if row is None:
                     logger.warning("Product not found: product_id=%d", pid)
-                    raise ValueError(f"Товар с id={pid} не найден")
+                    raise NotFoundError(f"Товар с id={pid} не найден")
                 
                 qty = merged[pid]
                 if row["stock_count"] < qty:
@@ -154,7 +155,7 @@ async def create_order(
                         "Insufficient stock: product_id=%d requested=%d available=%d",
                         pid, qty, row["stock_count"],
                     )
-                    raise ValueError(
+                    raise BadRequestError(
                         f"Недостаточно товара id={pid} на складе: "
                         f"запрошено {qty}, доступно {row['stock_count']}"
                     )
@@ -201,7 +202,7 @@ async def create_product(
             "SELECT 1 FROM categories WHERE id = $1", category_id
         )
         if not exists:
-            raise ValueError(f"Категория с id={category_id} не найдена")
+            raise NotFoundError(f"Категория с id={category_id} не найдена")
 
         product_id = await conn.fetchval(
             """
@@ -235,9 +236,9 @@ async def update_product(
                 category_id, title, price, description, stock_count, product_id,
             )
         except asyncpg.ForeignKeyViolationError:
-            raise ValueError(f"Категория с id={category_id} не существует")
+            raise BadRequestError(f"Категория с id={category_id} не существует")
         if row is None:
-            raise ValueError(f"Товар с id={product_id} не найден")
+            raise NotFoundError(f"Товар с id={product_id} не найден")
         return dict(row)
 
 
@@ -248,8 +249,8 @@ async def delete_product(product_id: int) -> None:
                 "DELETE FROM products WHERE id = $1", product_id
             )
         except asyncpg.ForeignKeyViolationError:
-            raise ValueError(
+            raise BadRequestError(
                 f"Товар с id={product_id} используется в заказах и не может быть удалён"
             )
         if result == "DELETE 0":
-            raise ValueError(f"Товар с id={product_id} не найден")
+            raise NotFoundError(f"Товар с id={product_id} не найден")

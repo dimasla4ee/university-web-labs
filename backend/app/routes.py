@@ -26,19 +26,6 @@ class ProductCreateIn(BaseModel):
     stock_count: int = Field(0, gt=0)
 
 
-def _value_error_to_http(e: ValueError) -> HTTPException:
-    msg = str(e).lower()
-    if "не найден" in msg:
-        return HTTPException(status_code=404, detail=str(e))
-    if "не существует" in msg or "не может" in msg:
-        return HTTPException(status_code=400, detail=str(e))
-    if "недостаточно" in msg:
-        return HTTPException(status_code=400, detail=str(e))
-    if "положительн" in msg or "хотя бы один" in msg:
-        return HTTPException(status_code=422, detail=str(e))
-    return HTTPException(status_code=400, detail=str(e))
-
-
 @router.get("/categories")
 async def list_categories():
     return await crud.get_categories()
@@ -82,52 +69,39 @@ async def get_product(product_id: int):
 
 @router.post("/orders", status_code=201)
 async def create_order(payload: OrderCreateIn):
-    try:
-        order_id = await crud.create_order(
-            customer_name=payload.customer_name,
-            customer_email=str(payload.customer_email) if payload.customer_email else None,
-            items=[item.model_dump() for item in payload.items],
-        )
-    except ValueError as e:
-        raise _value_error_to_http(e)
+    order_id = await crud.create_order(
+        customer_name=payload.customer_name,
+        customer_email=str(payload.customer_email) if payload.customer_email else None,
+        items=[item.model_dump() for item in payload.items],
+    )
     return {"order_id": order_id, "status": "created"}
 
 
 @router.post("/products", status_code=201)
 async def create_product(payload: ProductCreateIn):
-    try:
-        product_id = await crud.create_product(
-            category_id=payload.category_id,
-            title=payload.title,
-            price=payload.price,
-            description=payload.description,
-            stock_count=payload.stock_count,
-        )
-    except ValueError as e:
-        raise _value_error_to_http(e)
+    product_id = await crud.create_product(
+        category_id=payload.category_id,
+        title=payload.title,
+        price=payload.price,
+        description=payload.description,
+        stock_count=payload.stock_count,
+    )
     return {"product_id": product_id, "status": "created"}
 
 
 @router.put("/products/{product_id}")
 async def update_product(product_id: int, payload: ProductCreateIn):
-    try:
-        product = await crud.update_product(
-            product_id=product_id,
-            category_id=payload.category_id,
-            title=payload.title,
-            price=payload.price,
-            description=payload.description,
-            stock_count=payload.stock_count,
-        )
-    except ValueError as e:
-        raise _value_error_to_http(e)
-    return product
+    return await crud.update_product(
+        product_id=product_id,
+        category_id=payload.category_id,
+        title=payload.title,
+        price=payload.price,
+        description=payload.description,
+        stock_count=payload.stock_count,
+    )
 
 
 @router.delete("/products/{product_id}")
 async def delete_product(product_id: int):
-    try:
-        await crud.delete_product(product_id)
-    except ValueError as e:
-        raise _value_error_to_http(e)
+    await crud.delete_product(product_id)
     return {"deleted": True, "id": product_id}

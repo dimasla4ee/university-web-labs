@@ -1,0 +1,21 @@
+class AppError(ValueError):
+    status_code = 500
+
+    def __init__(self, message: str):
+        super().__init__(message)
+
+
+class BadRequestError(AppError):
+    status_code = 400
+
+
+class NotFoundError(AppError):
+    status_code = 404
+
+
+class ConflictError(AppError):
+    status_code = 409
+
+
+class UnprocessableError(AppError):
+    status_code = 422
