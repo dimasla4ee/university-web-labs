@@ -4,7 +4,7 @@ from typing import Optional
 from app import crud
 
 
-router = APIRouter(prefix="/api", tags=["cinema"])
+router = APIRouter(prefix="/api/v1", tags=["cinema"])
 
 
 class OrderItemIn(BaseModel):
@@ -30,6 +30,8 @@ def _value_error_to_http(e: ValueError) -> HTTPException:
     msg = str(e).lower()
     if "не найден" in msg:
         return HTTPException(status_code=404, detail=str(e))
+    if "не существует" in msg or "не может" in msg:
+        return HTTPException(status_code=400, detail=str(e))
     if "недостаточно" in msg:
         return HTTPException(status_code=400, detail=str(e))
     if "положительн" in msg or "хотя бы один" in msg:
@@ -104,3 +106,28 @@ async def create_product(payload: ProductCreateIn):
     except ValueError as e:
         raise _value_error_to_http(e)
     return {"product_id": product_id, "status": "created"}
+
+
+@router.put("/products/{product_id}")
+async def update_product(product_id: int, payload: ProductCreateIn):
+    try:
+        product = await crud.update_product(
+            product_id=product_id,
+            category_id=payload.category_id,
+            title=payload.title,
+            price=payload.price,
+            description=payload.description,
+            stock_count=payload.stock_count,
+        )
+    except ValueError as e:
+        raise _value_error_to_http(e)
+    return product
+
+
+@router.delete("/products/{product_id}")
+async def delete_product(product_id: int):
+    try:
+        await crud.delete_product(product_id)
+    except ValueError as e:
+        raise _value_error_to_http(e)
+    return {"deleted": True, "id": product_id}

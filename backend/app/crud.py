@@ -212,3 +212,44 @@ async def create_product(
             category_id, title, price, description, stock_count,
         )
         return product_id
+
+
+async def update_product(
+    product_id: int,
+    category_id: int,
+    title: str,
+    price: float,
+    description: str | None,
+    stock_count: int,
+) -> dict:
+    async with db.pool.acquire() as conn:
+        try:
+            row = await conn.fetchrow(
+                """
+                UPDATE products
+                SET category_id = $1, title = $2, price = $3,
+                    description = $4, stock_count = $5
+                WHERE id = $6
+                RETURNING id, category_id, title, price, description, stock_count
+                """,
+                category_id, title, price, description, stock_count, product_id,
+            )
+        except asyncpg.ForeignKeyViolationError:
+            raise ValueError(f"Категория с id={category_id} не существует")
+        if row is None:
+            raise ValueError(f"Товар с id={product_id} не найден")
+        return dict(row)
+
+
+async def delete_product(product_id: int) -> None:
+    async with db.pool.acquire() as conn:
+        try:
+            result = await conn.execute(
+                "DELETE FROM products WHERE id = $1", product_id
+            )
+        except asyncpg.ForeignKeyViolationError:
+            raise ValueError(
+                f"Товар с id={product_id} используется в заказах и не может быть удалён"
+            )
+        if result == "DELETE 0":
+            raise ValueError(f"Товар с id={product_id} не найден")
