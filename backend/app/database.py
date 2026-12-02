@@ -19,7 +19,7 @@ DB_CONFIG = {
     "user": os.environ.get("DB_USER", "cinema_app"),
     "password": os.environ["DB_PASSWORD"],
 }
-DB_CONNECT_TIMEOUT = int(os.getenv("DB_CONNTECT_TIMEOUT", 5))
+DB_CONNECT_TIMEOUT = int(os.getenv("DB_CONNECT_TIMEOUT", 5))
 MIN_CONNECTIONS = 2
 MAX_CONNECTIONS = 10
 

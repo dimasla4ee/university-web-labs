@@ -11,6 +11,7 @@ from app.database import DB_CONFIG, db
 from app import crud
 from app.main import app
 from app.logging_config import LOG_FILE
+from app.config import API_PREFIX
 
 PASSED = 0
 FAILED = 0
@@ -39,12 +40,12 @@ async def main():
             base_url="http://test",
         ) as c:
             print("\n💰 Успешная транзакция → INFO")
-            r = await c.post("/api/orders", json={
+            r = await c.post(f"{API_PREFIX}/orders", json={
                 "customer_name": "Logger Test",
                 "customer_email": "logger@example.com",
                 "items": [{"product_id": 1, "quantity": 1}],
             })
-            check("POST /api/orders → 201", r.status_code == 201, f"({r.status_code})")
+            check(f"POST {API_PREFIX}/orders → 201", r.status_code == 201, f"({r.status_code})")
 
             print("\n💥 Искусственный сбой → 500 → ERROR")
             original = crud.get_categories
@@ -54,10 +55,10 @@ async def main():
 
             crud.get_categories = broken
             try:
-                r = await c.get("/api/categories")
+                r = await c.get(f"{API_PREFIX}/categories")
             finally:
                 crud.get_categories = original
-            check("GET /api/categories → 500", r.status_code == 500, f"({r.status_code})")
+            check(f"GET {API_PREFIX}/categories → 500", r.status_code == 500, f"({r.status_code})")
 
             print("\n🔥 Сбой БД → CRITICAL")
             await db.disconnect()

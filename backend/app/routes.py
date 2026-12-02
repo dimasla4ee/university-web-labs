@@ -2,9 +2,10 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, EmailStr
 from typing import Optional
 from app import crud
+from app.config import API_PREFIX
 
 
-router = APIRouter(prefix="/api/v1", tags=["cinema"])
+router = APIRouter(prefix=API_PREFIX, tags=["cinema"])
 
 
 class OrderItemIn(BaseModel):
