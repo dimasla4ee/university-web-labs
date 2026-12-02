@@ -29,7 +29,7 @@ async def get_products(
     max_price: float | None = None,
     limit: int = 20,
     offset: int = 0,
-) -> list[dict]:
+) -> dict:
     limit = max(1, min(limit, 100))
     offset = max(0, offset)
 
@@ -62,10 +62,18 @@ async def get_products(
 
     where_clause = ("WHERE " + " AND ".join(conditions)) if conditions else ""
 
-    params.append(limit)
-    params.append(offset)
+    count_query = f"""
+        SELECT COUNT(DISTINCT p.id) AS total
+        FROM products p
+        {join_tags}
+        {where_clause}
+    """
 
-    query = f"""
+    limit_param = len(params) + 1
+    offset_param = len(params) + 2
+    main_params = params + [limit, offset]
+
+    main_query = f"""
         SELECT
             p.id, p.category_id, p.title, p.price,
             p.description, p.stock_count,
@@ -75,13 +83,19 @@ async def get_products(
         {join_tags}
         {where_clause}
         ORDER BY p.id
-        LIMIT ${len(params) - 1} OFFSET ${len(params)}
+        LIMIT ${limit_param} OFFSET ${offset_param}
     """
 
     async with db.pool.acquire() as conn:
-        rows = await conn.fetch(query, *params)
+        total = await conn.fetchval(count_query, *params)
+        rows = await conn.fetch(main_query, *main_params)
 
-    return [dict(r) for r in rows]
+    return {
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "results": [dict(r) for r in rows],
+    }
 
 
 async def get_product_by_id(product_id: int) -> dict | None:

@@ -27,12 +27,29 @@ class ProductCreateIn(BaseModel):
     stock_count: int = Field(0, ge=0)
 
 
+class ProductOut(BaseModel):
+    id: int
+    category_id: int
+    title: str
+    price: float
+    description: Optional[str] = None
+    stock_count: int
+    category_name: str
+
+
+class ProductListOut(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    results: list[ProductOut]
+
+
 @router.get("/categories")
 async def list_categories():
     return await crud.get_categories()
 
 
-@router.get("/products")
+@router.get("/products", response_model=ProductListOut)
 async def list_products(
     category_id: Optional[int] = Query(None, gt=0),
     tag_id: Optional[int] = Query(None, gt=0),

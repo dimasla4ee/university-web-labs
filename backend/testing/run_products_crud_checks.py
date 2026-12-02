@@ -33,14 +33,69 @@ async def main():
             print("\n📋 GET /api/v1/products (200)")
             r = await c.get(f"{API_PREFIX}/products")
             check("200", r.status_code == 200, f"({r.status_code})")
-            check("≥6 товаров", len(r.json()) >= 6, f"({len(r.json())})")
+            data = r.json()
+            check("≥6 товаров", len(data["results"]) >= 6,
+                  f"({len(data['results'])})")
+            check("total ≥6", data["total"] >= 6, f"({data['total']})")
+            check("limit=20 по умолчанию", data["limit"] == 20,
+                  f"({data['limit']})")
+            check("offset=0 по умолчанию", data["offset"] == 0,
+                  f"({data['offset']})")
+            check("структура: total/limit/offset/results",
+                  set(data.keys()) == {"total", "limit", "offset", "results"},
+                  f"(keys={set(data.keys())})")
 
             print("\n📋 GET /api/v1/products?category_id=2&limit=5&offset=0")
             r = await c.get(f"{API_PREFIX}/products",
                             params={"category_id": 2, "limit": 5, "offset": 0})
+            data = r.json()
             check("200", r.status_code == 200)
             check("только category_id=2",
-                  all(p["category_id"] == 2 for p in r.json()))
+                  all(p["category_id"] == 2 for p in data["results"]))
+            check("limit=5", data["limit"] == 5, f"({data['limit']})")
+            check("offset=0", data["offset"] == 0, f"({data['offset']})")
+            check("total ≥ results", data["total"] >= len(data["results"]))
+
+            print("\n📊 Пагинация: total не зависит от limit/offset")
+            r = await c.get(f"{API_PREFIX}/products",
+                            params={"limit": 2, "offset": 0})
+            page1 = r.json()
+            r = await c.get(f"{API_PREFIX}/products",
+                            params={"limit": 2, "offset": 2})
+            page2 = r.json()
+
+            check("page1: 2 результата", len(page1["results"]) == 2,
+                  f"({len(page1['results'])})")
+            check("page2: 2 результата", len(page2["results"]) == 2,
+                  f"({len(page2['results'])})")
+            check("total одинаковый на обеих страницах",
+                  page1["total"] == page2["total"],
+                  f"({page1['total']} vs {page2['total']})")
+            check("offset работает: разные id",
+                  page1["results"][0]["id"] != page2["results"][0]["id"],
+                  f"({page1['results'][0]['id']} vs {page2['results'][0]['id']})")
+            check("page1 offset=0", page1["offset"] == 0)
+            check("page2 offset=2", page2["offset"] == 2)
+
+            print("\n📊 Пагинация: offset ≥ total → пустой results")
+            r = await c.get(f"{API_PREFIX}/products",
+                            params={"offset": 10000})
+            data = r.json()
+            check("200", r.status_code == 200)
+            check("results = []", data["results"] == [],
+                  f"({data['results']})")
+            check("total всё равно известен", data["total"] >= 6,
+                  f"({data['total']})")
+            check("limit сохранён", data["limit"] == 20, f"({data['limit']})")
+
+            print("\n📊 Пагинация: total с фильтром")
+            r = await c.get(f"{API_PREFIX}/products",
+                            params={"category_id": 2, "limit": 1})
+            data = r.json()
+            check("limit=1 → 1 результат", len(data["results"]) == 1,
+                  f"({len(data['results'])})")
+            check("total=2 (два фильма в категории «Драма»)",
+                  data["total"] == 2, f"({data['total']})")
 
             print("\n🔎 GET /api/v1/products/3 (200)")
             r = await c.get(f"{API_PREFIX}/products/3")
