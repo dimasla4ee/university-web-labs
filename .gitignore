@@ -2,6 +2,7 @@
 .vscode/
 backend/.env
 backend/.venv
+backend/.pytest_cache
 frontend/shelf/
 frontend/workspace.xml
 frontend/httpRequests/
