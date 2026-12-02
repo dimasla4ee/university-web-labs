@@ -1,9 +1,10 @@
 import asyncpg
+import asyncio
 import os
 from pathlib import Path
 from dotenv import load_dotenv
 import logging
-import logging
+
 
 logger = logging.getLogger(__name__)
 logger = logging.getLogger(__name__)
@@ -18,9 +19,7 @@ DB_CONFIG = {
     "user": os.environ.get("DB_USER", "cinema_app"),
     "password": os.environ["DB_PASSWORD"],
 }
-MIN_CONNECTIONS = 2
-MAX_CONNECTIONS = 10
-
+DB_CONNECT_TIMEOUT = int(os.getenv("DB_CONNTECT_TIMEOUT", 5))
 MIN_CONNECTIONS = 2
 MAX_CONNECTIONS = 10
 
@@ -31,10 +30,14 @@ class Database:
     @classmethod
     async def connect(cls):
         try:
-            cls.pool = await asyncpg.create_pool(
-                min_size=MIN_CONNECTIONS,
-                max_size=MAX_CONNECTIONS,
-                **DB_CONFIG
+            cls.pool = await asyncio.wait_for (
+                asyncpg.create_pool(
+                    min_size=MIN_CONNECTIONS,
+                    max_size=MAX_CONNECTIONS,
+                    timeout=DB_CONNECT_TIMEOUT,
+                    **DB_CONFIG
+                ),
+                timeout=DB_CONNECT_TIMEOUT + 2
             )
             logger.info(
                 "PostgreSQL pool created: host=%s db=%s min=%d max=%d",
@@ -46,6 +49,7 @@ class Database:
                 exc_info=True,
             )
             raise
+
 
     @classmethod
     async def disconnect(cls):
