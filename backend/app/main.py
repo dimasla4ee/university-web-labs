@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 from app.exceptions import AppError
 from app.database import db
 from app.logging_config import setup_logging
@@ -8,6 +9,13 @@ from app.routes import router
 
 logger = setup_logging()
 app = FastAPI(title="Cinema App API", version="1.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3})(:\d+)?",
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
+    max_age=600,
+)
 app.include_router(router)
 
 
