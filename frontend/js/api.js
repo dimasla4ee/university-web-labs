@@ -2,12 +2,14 @@ const baseMeta = document.querySelector('meta[name="api-base"]');
 
 export const API_BASE = (baseMeta?.content || '/api/v1').replace(/\/+$/, '');
 
+export const REQUEST_TIMEOUT = 8000;
+
 export class ApiError extends Error {
-    constructor(message, status = 0, data = null) {
+    constructor(message, kind = 'http', status = 0) {
         super(message);
         this.name = 'ApiError';
+        this.kind = kind;
         this.status = status;
-        this.data = data;
     }
 }
 
@@ -23,6 +25,8 @@ export const buildUrl = (path, params = {}) => {
 };
 
 const extractDetail = (data, status) => {
+    if (status >= 500) return `Внутренняя ошибка сервера (HTTP ${status})`;
+
     const detail = data?.detail;
 
     if (typeof detail === 'string' && detail.trim()) return detail;
@@ -43,6 +47,9 @@ export const apiRequest = async (path, {method = 'GET', body, params} = {}) => {
     const headers = {Accept: 'application/json'};
     if (body !== undefined) headers['Content-Type'] = 'application/json';
 
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+
     let response;
 
     try {
@@ -50,13 +57,22 @@ export const apiRequest = async (path, {method = 'GET', body, params} = {}) => {
             method,
             headers,
             body: body === undefined ? undefined : JSON.stringify(body),
+            signal: controller.signal,
         });
-    } catch (cause) {
+    } catch (error) {
+        if (error.name === 'AbortError') {
+            throw new ApiError(
+                `Сервер не ответил за ${REQUEST_TIMEOUT / 1000} секунд`,
+                'timeout',
+            );
+        }
+
         throw new ApiError(
-            'Сервер недоступен: проверьте, запущен ли backend на порту 8000',
-            0,
-            cause,
+            'Сервер недоступен: соединение не установлено',
+            'network',
         );
+    } finally {
+        clearTimeout(timer);
     }
 
     if (response.status === 204) return null;
@@ -73,7 +89,7 @@ export const apiRequest = async (path, {method = 'GET', body, params} = {}) => {
     }
 
     if (!response.ok) {
-        throw new ApiError(extractDetail(data, response.status), response.status, data);
+        throw new ApiError(extractDetail(data, response.status), 'http', response.status);
     }
 
     return data;

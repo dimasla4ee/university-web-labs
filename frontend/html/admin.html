@@ -1,58 +1,68 @@
 <!DOCTYPE html>
 <html lang="ru">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Панель управления — Коллекция фильмов A24</title>
-
     <meta name="api-base" content="http://127.0.0.1:8000/api/v1">
-
     <link rel="stylesheet" href="../css/tokens.css">
     <link rel="stylesheet" href="../css/base.css">
-
+    <link rel="stylesheet" href="../css/frame.css">
+    <link rel="stylesheet" href="../css/admin.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,200..900;1,7..72,200..900&display=swap"
+          rel="stylesheet">
     <script type="module" src="../js/admin.js"></script>
 </head>
-
 <body>
-<header>
-    <p>Коллекция фильмов A24</p>
-    <h1>Панель управления</h1>
-    <a href="../index.html">На главную</a>
-</header>
-
-<main>
-    <label>
-        Категория
-        <select id="category-filter">
-            <option value="">Все категории</option>
-        </select>
-    </label>
-
-    <button id="add-product" type="button">Добавить товар</button>
-
-    <p id="admin-status" role="status" aria-live="polite"></p>
-
-    <table id="admin-table">
-        <caption>Товары каталога</caption>
-
-        <thead>
-        <tr>
-            <th scope="col">ID</th>
-            <th scope="col">Название</th>
-            <th scope="col">Категория</th>
-            <th scope="col">Цена</th>
-            <th scope="col">Остаток</th>
-            <th scope="col">Действия</th>
-        </tr>
-        </thead>
-
-        <tbody></tbody>
-    </table>
-
-    <nav id="admin-pager" aria-label="Постраничная навигация"></nav>
-</main>
+<div class="admin-page">
+    <header class="admin-header">
+        <div class="admin-header__text">
+            <p class="admin-header__eyebrow">Коллекция фильмов A24</p>
+            <h1 class="admin-header__title">Панель управления</h1>
+            <p class="admin-header__subtitle">Каталог афиши: товары, цены и остатки на складе</p>
+        </div>
+        <a class="admin-header__link" href="../index.html">← На главную</a>
+    </header>
+    <main class="admin">
+        <div class="admin__toolbar">
+            <label class="admin__filter">
+                <span class="admin__filter-label">Категория</span>
+                <span class="admin__select-wrap">
+                    <select class="admin__select" id="category-filter">
+                        <option value="">Все категории</option>
+                    </select>
+                </span>
+            </label>
+            <button class="admin__primary" id="add-product" type="button">
+                Добавить товар
+            </button>
+        </div>
+        <p class="admin__status" id="admin-status" role="status" aria-live="polite"></p>
+        <section class="admin-card">
+            <table class="admin-table" id="admin-table">
+                <caption class="admin-table__caption">Товары каталога</caption>
+                <thead>
+                <tr>
+                    <th class="admin-table__head admin-table__head--id" scope="col">ID</th>
+                    <th class="admin-table__head" scope="col">Название</th>
+                    <th class="admin-table__head" scope="col">Категория</th>
+                    <th class="admin-table__head admin-table__head--number" scope="col">Цена</th>
+                    <th class="admin-table__head admin-table__head--number" scope="col">Остаток</th>
+                    <th class="admin-table__head admin-table__head--actions" scope="col">Действия</th>
+                </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+            <nav class="admin-pager" id="admin-pager" aria-label="Постраничная навигация"></nav>
+        </section>
+    </main>
+    <footer class="admin-footer">
+        <span>© 2026 Film Collection</span>
+        <span>Учебный проект</span>
+    </footer>
+</div>
+<div id="toast-container" aria-live="polite" aria-atomic="false"></div>
 </body>
-
 </html>
