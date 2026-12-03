@@ -52,7 +52,11 @@ docker compose ps
 docker compose logs -f backend
 ```
 
-Наряду с приложением поднимается PostgreSQL; файл `db/schema.sql` применяется автоматически при первом создании тома `pgdata`.
+Наряду с приложением поднимается PostgreSQL; файл `db/schema.sql` применяется автоматически при первом создании тома `pgdata`. На уже существующей базе таблица пользователей добавляется отдельной миграцией:
+
+```bash
+docker compose exec -T db psql -U cinema_app -d cinema_db < db/migrations/001_users.sql
+```
 
 ## 5. Начальные пользователи
 
