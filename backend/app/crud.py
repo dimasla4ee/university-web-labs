@@ -3,7 +3,12 @@ import json
 import asyncpg
 from app.database import db
 import logging
-from app.exceptions import NotFoundError, BadRequestError, UnprocessableError
+from app.exceptions import (
+    BadRequestError,
+    ConflictError,
+    NotFoundError,
+    UnprocessableError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -268,3 +273,78 @@ async def delete_product(product_id: int) -> None:
             )
         if result == "DELETE 0":
             raise NotFoundError(f"Товар с id={product_id} не найден")
+
+async def create_user(
+    username: str,
+    email: str,
+    password_hash: str,
+    role: str = "user",
+) -> dict:
+    async with db.pool.acquire() as conn:
+        try:
+            row = await conn.fetchrow(
+                """
+                INSERT INTO users (username, email, password_hash, role)
+                VALUES ($1, $2, $3, $4)
+                RETURNING id, username, email, role, created_at
+                """,
+                username, email, password_hash, role,
+            )
+        except asyncpg.UniqueViolationError:
+            raise ConflictError(
+                f"Пользователь «{username}» или email {email} уже существует"
+            )
+        return dict(row)
+
+
+async def get_user_by_username(username: str) -> dict | None:
+    async with db.pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            SELECT id, username, email, password_hash, role, created_at
+            FROM users
+            WHERE username = $1
+            """,
+            username,
+        )
+    return dict(row) if row else None
+
+
+async def get_user_by_id(user_id: int) -> dict | None:
+    async with db.pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            SELECT id, username, email, role, created_at
+            FROM users
+            WHERE id = $1
+            """,
+            user_id,
+        )
+    return dict(row) if row else None
+
+
+async def list_users() -> list[dict]:
+    async with db.pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT id, username, email, role, created_at
+            FROM users
+            ORDER BY id
+            """
+        )
+    return [dict(row) for row in rows]
+
+
+async def update_user_role(user_id: int, role: str) -> dict:
+    async with db.pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            UPDATE users SET role = $1
+            WHERE id = $2
+            RETURNING id, username, email, role, created_at
+            """,
+            role, user_id,
+        )
+    if row is None:
+        raise NotFoundError(f"Пользователь с id={user_id} не найден")
+    return dict(row)

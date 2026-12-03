@@ -76,6 +76,20 @@
     font: 400 var(--fs-sm)/1.5 var(--font-body), sans-serif;
 }
 
+.admin-header__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.admin-header__user {
+    color: var(--text-muted);
+    font: 400 13px/1.4 var(--font-body), sans-serif;
+    white-space: nowrap;
+}
+
 .admin-header__link {
     flex: 0 0 auto;
     padding: 9px 16px;
@@ -814,4 +828,9 @@
     .admin-dialog__submit {
         transition: none;
     }
+}
+
+button.admin-header__link {
+    background: transparent;
+    cursor: pointer;
 }

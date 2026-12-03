@@ -12,3 +12,5 @@ frontend/dataSources.local.xml
 .DS_Store
 **/.DS_Store
 logs/
+.env
+deploy/certs/

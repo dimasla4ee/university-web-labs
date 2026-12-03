@@ -1,6 +1,18 @@
 import { categoriesApi, productsApi } from './api.js';
+import { clearSession, getUser, requireSession } from './auth.js';
 import { currency, makeElement } from './ui.js';
 import { showToast } from './toast.js';
+
+const currentUser = requireSession() ? getUser() : null;
+const role = currentUser?.role ?? 'guest';
+const canEdit = role === 'manager' || role === 'admin';
+const canDelete = role === 'admin';
+
+const ROLE_NAMES = {
+    admin: 'администратор',
+    manager: 'менеджер',
+    user: 'пользователь',
+};
 
 const PAGE_SIZE = 10;
 const SKELETON_ROWS = 5;
@@ -92,17 +104,26 @@ const createRow = (product) => {
 
     const actions = makeElement('td', 'admin-table__cell admin-table__cell--actions');
 
-    const editButton = makeElement('button', 'admin-table__action', 'Изменить');
-    editButton.type = 'button';
-    editButton.dataset.action = 'edit';
-    editButton.setAttribute('aria-label', `Изменить товар «${product.title}»`);
+    if (canEdit) {
+        const editButton = makeElement('button', 'admin-table__action', 'Изменить');
+        editButton.type = 'button';
+        editButton.dataset.action = 'edit';
+        editButton.setAttribute('aria-label', `Изменить товар «${product.title}»`);
+        actions.append(editButton);
+    }
 
-    const deleteButton = makeElement('button', 'admin-table__action admin-table__action--danger', 'Удалить');
-    deleteButton.type = 'button';
-    deleteButton.dataset.action = 'delete';
-    deleteButton.setAttribute('aria-label', `Удалить товар «${product.title}»`);
+    if (canDelete) {
+        const deleteButton = makeElement('button', 'admin-table__action admin-table__action--danger', 'Удалить');
+        deleteButton.type = 'button';
+        deleteButton.dataset.action = 'delete';
+        deleteButton.setAttribute('aria-label', `Удалить товар «${product.title}»`);
+        actions.append(deleteButton);
+    }
 
-    actions.append(editButton, deleteButton);
+    if (!canEdit && !canDelete) {
+        actions.append(makeElement('span', 'admin-table__empty', 'Только просмотр'));
+    }
+
     row.append(actions);
 
     return row;
@@ -520,33 +541,49 @@ const handleEdit = async (row) => {
     }
 };
 
-const categories = await loadCategories();
-const productDialog = createProductDialog(categories);
-const confirmDialog = createConfirmDialog();
+const userLabel = document.querySelector('#admin-user');
+const logoutButton = document.querySelector('#logout');
 
-categoryFilter.addEventListener('change', () => {
-    state.categoryId = categoryFilter.value;
-    state.offset = 0;
-    state.results = [];
-    load();
+let productDialog = null;
+let confirmDialog = null;
+
+if (currentUser) {
+    userLabel.textContent = `${currentUser.username} · ${ROLE_NAMES[role] ?? role}`;
+    addButton.hidden = !canEdit;
+
+    const categories = await loadCategories();
+    productDialog = createProductDialog(categories);
+    confirmDialog = createConfirmDialog();
+
+    categoryFilter.addEventListener('change', () => {
+        state.categoryId = categoryFilter.value;
+        state.offset = 0;
+        state.results = [];
+        load();
+    });
+
+    addButton.addEventListener('click', () => productDialog.open());
+
+    tbody.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-action]');
+        if (!button) return;
+
+        const row = button.closest('tr[data-product-id]');
+        if (!row) return;
+
+        const product = {
+            id: Number(row.dataset.productId),
+            title: row.cells[1]?.textContent ?? '',
+        };
+
+        if (button.dataset.action === 'delete') handleDelete(row, product);
+        if (button.dataset.action === 'edit') handleEdit(row);
+    });
+
+    await load();
+}
+
+logoutButton.addEventListener('click', () => {
+    clearSession();
+    window.location.replace('login.html');
 });
-
-addButton.addEventListener('click', () => productDialog.open());
-
-tbody.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-action]');
-    if (!button) return;
-
-    const row = button.closest('tr[data-product-id]');
-    if (!row) return;
-
-    const product = {
-        id: Number(row.dataset.productId),
-        title: row.cells[1]?.textContent ?? '',
-    };
-
-    if (button.dataset.action === 'delete') handleDelete(row, product);
-    if (button.dataset.action === 'edit') handleEdit(row);
-});
-
-await load();

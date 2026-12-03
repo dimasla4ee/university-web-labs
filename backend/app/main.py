@@ -19,6 +19,11 @@ app.add_middleware(
 app.include_router(router)
 
 
+@app.get("/health", tags=["service"])
+async def health():
+    return {"status": "ok"}
+
+
 @app.on_event("startup")
 async def startup():
     logger.info("Application startup")

@@ -1,3 +1,11 @@
+import {
+    clearSession,
+    getAccessToken,
+    getRefreshToken,
+    redirectToLogin,
+    saveSession,
+} from './auth.js';
+
 const baseMeta = document.querySelector('meta[name="api-base"]');
 
 export const API_BASE = (baseMeta?.content || '/api/v1').replace(/\/+$/, '');
@@ -43,9 +51,35 @@ const extractDetail = (data, status) => {
     return `Ошибка запроса (HTTP ${status})`;
 };
 
-export const apiRequest = async (path, {method = 'GET', body, params} = {}) => {
+const refreshSession = async () => {
+    const refreshToken = getRefreshToken();
+    if (!refreshToken) return false;
+
+    try {
+        const response = await fetch(buildUrl('/auth/refresh'), {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({refresh_token: refreshToken}),
+        });
+
+        if (!response.ok) return false;
+
+        saveSession(await response.json());
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+export const apiRequest = async (
+    path,
+    {method = 'GET', body, params, auth = true, retry = true} = {},
+) => {
     const headers = {Accept: 'application/json'};
     if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+    const token = getAccessToken();
+    if (auth && token) headers.Authorization = `Bearer ${token}`;
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
@@ -67,12 +101,21 @@ export const apiRequest = async (path, {method = 'GET', body, params} = {}) => {
             );
         }
 
-        throw new ApiError(
-            'Сервер недоступен: соединение не установлено',
-            'network',
-        );
+        throw new ApiError('Сервер недоступен: соединение не установлено', 'network');
     } finally {
         clearTimeout(timer);
+    }
+
+    if (response.status === 401 && retry && auth) {
+        clearSession();
+
+        if (await refreshSession()) {
+            return apiRequest(path, {method, body, params, auth, retry: false});
+        }
+
+        clearSession();
+        redirectToLogin();
+        throw new ApiError('Сессия истекла, войдите заново', 'http', 401);
     }
 
     if (response.status === 204) return null;
@@ -95,13 +138,23 @@ export const apiRequest = async (path, {method = 'GET', body, params} = {}) => {
     return data;
 };
 
+export const authApi = {
+    login: (credentials) => apiRequest('/auth/login', {
+        method: 'POST',
+        body: credentials,
+        auth: false,
+    }),
+    me: () => apiRequest('/auth/me'),
+    logout: () => clearSession(),
+};
+
 export const categoriesApi = {
-    list: () => apiRequest('/categories'),
+    list: () => apiRequest('/categories', {auth: false}),
 };
 
 export const productsApi = {
-    list: (params) => apiRequest('/products', {params}),
-    get: (id) => apiRequest(`/products/${id}`),
+    list: (params) => apiRequest('/products', {params, auth: false}),
+    get: (id) => apiRequest(`/products/${id}`, {auth: false}),
     create: (payload) => apiRequest('/products', {method: 'POST', body: payload}),
     update: (id, payload) => apiRequest(`/products/${id}`, {method: 'PUT', body: payload}),
     remove: (id) => apiRequest(`/products/${id}`, {method: 'DELETE'}),
