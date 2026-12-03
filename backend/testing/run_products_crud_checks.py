@@ -30,6 +30,14 @@ async def main():
             transport=ASGITransport(app=app, raise_app_exceptions=False),
             base_url="http://test",
         ) as c:
+            login = await c.post(
+                f"{API_PREFIX}/auth/login",
+                json={"username": "admin", "password": "Admin#2026"},
+            )
+            token = login.json().get("access_token", "")
+            check("логин администратора для CRUD-проверок", bool(token), f"({login.status_code})")
+            c.headers["Authorization"] = f"Bearer {token}"
+
             print("\n📋 GET /api/v1/products (200)")
             r = await c.get(f"{API_PREFIX}/products")
             check("200", r.status_code == 200, f"({r.status_code})")

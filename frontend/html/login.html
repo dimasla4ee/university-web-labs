@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Вход — Коллекция фильмов A24</title>
+
+    <meta name="api-base" content="http://127.0.0.1:8000/api/v1">
+
+    <link rel="stylesheet" href="../css/tokens.css">
+    <link rel="stylesheet" href="../css/base.css">
+    <link rel="stylesheet" href="../css/frame.css">
+    <link rel="stylesheet" href="../css/auth.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,200..900;1,7..72,200..900&display=swap"
+          rel="stylesheet">
+
+    <script type="module" src="../js/login.js"></script>
+</head>
+
+<body>
+<main class="auth">
+    <div class="auth__card">
+        <p class="auth__eyebrow">Коллекция фильмов A24</p>
+        <h1 class="auth__title">Вход в панель</h1>
+        <p class="auth__subtitle">Доступ к управлению афишей открыт сотрудникам кинотеатра</p>
+
+        <form class="auth__form" id="login-form" novalidate>
+            <label class="auth__field">
+                <span class="auth__label">Имя пользователя</span>
+                <input class="auth__control"
+                       id="login-username"
+                       name="username"
+                       type="text"
+                       autocomplete="username"
+                       required
+                       minlength="3"
+                       maxlength="50">
+            </label>
+
+            <label class="auth__field">
+                <span class="auth__label">Пароль</span>
+                <input class="auth__control"
+                       id="login-password"
+                       name="password"
+                       type="password"
+                       autocomplete="current-password"
+                       required
+                       minlength="8"
+                       maxlength="72">
+            </label>
+
+            <p class="auth__error" id="login-error" role="alert" aria-live="assertive"></p>
+
+            <button class="auth__submit" id="login-submit" type="submit">Войти</button>
+        </form>
+
+        <a class="auth__link" href="../index.html">← Вернуться на сайт</a>
+    </div>
+</main>
+</body>
+
+</html>
