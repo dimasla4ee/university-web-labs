@@ -5,6 +5,7 @@ import { showToast } from './toast.js';
 const PAGE_SIZE = 10;
 const SKELETON_ROWS = 5;
 const SKELETON_WIDTHS = [30, 70, 55, 35, 30, 50];
+const MIN_SKELETON_MS = 500;
 
 const table = document.querySelector('#admin-table');
 const tbody = table.querySelector('tbody');
@@ -27,6 +28,10 @@ const spinner = () => {
     node.setAttribute('aria-hidden', 'true');
     return node;
 };
+
+const wait = (ms) => new Promise((resolve) => {
+    setTimeout(resolve, ms);
+});
 
 const setStatus = (text = '', tone = 'info') => {
     statusLine.textContent = text;
@@ -179,6 +184,8 @@ const renderPager = () => {
 const load = async () => {
     if (state.loading) return;
 
+    const showSkeleton = state.results.length === 0;
+
     state.loading = true;
     addButton.disabled = true;
     table.setAttribute('aria-busy', 'true');
@@ -186,7 +193,7 @@ const load = async () => {
         button.disabled = true;
     });
 
-    if (state.results.length === 0) {
+    if (showSkeleton) {
         renderSkeleton();
         setStatus('Загрузка списка товаров…', 'loading');
     } else {
@@ -195,11 +202,14 @@ const load = async () => {
     }
 
     try {
-        const data = await productsApi.list({
-            category_id: state.categoryId || undefined,
-            limit: PAGE_SIZE,
-            offset: state.offset,
-        });
+        const [data] = await Promise.all([
+            productsApi.list({
+                category_id: state.categoryId || undefined,
+                limit: PAGE_SIZE,
+                offset: state.offset,
+            }),
+            showSkeleton ? wait(MIN_SKELETON_MS) : Promise.resolve(),
+        ]);
 
         state.total = data.total;
         state.offset = data.offset;
