@@ -89,3 +89,28 @@ docker compose down -v              # остановка с удалением �
 ```
 
 Каталог `deploy/certs` и файл `.env` исключены из Git.
+
+## 8. Если Docker Hub не отвечает
+
+Ошибка `tls: failed to verify certificate: x509: certificate has expired or is not yet valid` означает рассинхронизацию часов, а не проблему с образами: сертификат реестра выпущен на конкретный интервал, и при сбитом времени проверка TLS не проходит ни для одного запроса.
+
+```bash
+date -u                      # сверить с реальным временем
+timedatectl set-ntp true     # включить синхронизацию
+```
+
+Для Alt Linux со службой chronyd включите мгновенный скачок времени, дописав в `/etc/chrony.conf` строку `makestep 1.0 3`, затем:
+
+```bash
+systemctl enable --now chronyd
+chronyc makestep
+hwclock --systohc
+```
+
+Проверка:
+
+```bash
+curl -sI https://registry-1.docker.io/v2/ | head -1
+```
+
+Ответ `401 Unauthorized` означает, что TLS проходит (реестр всегда требует токен). После этого повторите `docker compose -p cinema up -d --build`.
