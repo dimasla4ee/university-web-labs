@@ -264,30 +264,11 @@ def add_missing_placeholder(doc: Document, name: str) -> None:
     paragraph.paragraph_format.first_line_indent = Cm(0)
     paragraph.paragraph_format.space_before = Pt(6)
     paragraph.paragraph_format.space_after = Pt(6)
-    borders = OxmlElement("w:pBdr")
-    for side in ("top", "left", "bottom", "right"):
-        border = OxmlElement(f"w:{side}")
-        border.set(qn("w:val"), "dashed")
-        border.set(qn("w:sz"), "8")
-        border.set(qn("w:space"), "6")
-        border.set(qn("w:color"), "A6A6A6")
-        borders.append(border)
-    paragraph.paragraph_format.space_before = Pt(MISSING_BOX_HEIGHT_PT / 2)
-    paragraph.paragraph_format.space_after = Pt(MISSING_BOX_HEIGHT_PT / 2)
-    paragraph._p.get_or_add_pPr().insert_element_before(
-        borders,
-        "w:shd", "w:tabs", "w:suppressAutoHyphens", "w:kinsoku", "w:wordWrap",
-        "w:overflowPunct", "w:topLinePunct", "w:autoSpaceDE", "w:autoSpaceDN",
-        "w:bidi", "w:adjustRightInd", "w:snapToGrid", "w:spacing", "w:ind",
-        "w:contextualSpacing", "w:mirrorIndents", "w:suppressOverlap", "w:jc",
-        "w:textDirection", "w:textAlignment", "w:textboxTightWrap", "w:outlineLvl",
-        "w:divId", "w:cnfStyle", "w:rPr", "w:sectPr", "w:pPrChange",
-    )
     set_run_font(
         paragraph.add_run(f"место для скриншота: {name}"),
         11,
         italic=True,
-        color=RGBColor(0x80, 0x80, 0x80),
+        color=RGBColor(0x90, 0x90, 0x90),
     )
 
 
