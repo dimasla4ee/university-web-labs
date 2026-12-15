@@ -21,11 +21,13 @@ OUTPUT = LABS_DIR / "Отчёт по лабораторным работам 1-6
 TMP_IMAGES = Path("/tmp/report-images")
 
 FONT = "Times New Roman"
-MAX_IMAGE_WIDTH_CM = 15.5
-MISSING_BOX_HEIGHT_PT = 96
+MAX_IMAGE_WIDTH_CM = 13.5
+MAX_IMAGE_HEIGHT_CM = 17.0
 
 IMAGE_RE = re.compile(r"^!\[\[(.+?)\]\]$")
-CAPTION_RE = re.compile(r"^Рисунок\s+\d+")
+CAPTION_RE = re.compile(r"^Рисунок\s+\d+\s*[—–-]")
+CAPTION_FULL_RE = re.compile(r"^Рисунок\s+(\d+)\s*([—–-])\s*(.*)$")
+FIGURE_REF_RE = re.compile(r"(Рисун|рисун)(ок|ке|ку|ком|ках|ков)\s+(\d+)")
 NUMBERED_RE = re.compile(r"^\d+\.\s+")
 
 INTRO_TITLE = "ОБЩАЯ ХАРАКТЕРИСТИКА РАБОТЫ"
@@ -56,25 +58,50 @@ INTRO_ITEMS = [
 ]
 
 
-def lab_source_files() -> list[Path]:
-    files = sorted(LABS_DIR.glob("*.md"))
-    numbered = [f for f in files if re.match(r"^\d+\s", f.name)]
-    if len(numbered) != 6:
-        sys.exit(f"Ожидалось 6 отчётов, найдено {len(numbered)}: {[f.name for f in numbered]}")
-    return sorted(numbered, key=lambda p: int(p.name.split()[0]))
+def lab_files() -> list[Path]:
+    files = [f for f in sorted(LABS_DIR.glob("*.md")) if re.match(r"^\d+\s", f.name)]
+    if len(files) != 6:
+        sys.exit(f"Ожидалось 6 отчётов, найдено {len(files)}: {[f.name for f in files]}")
+    return sorted(files, key=lambda p: int(p.name.split()[0]))
 
 
-def lab_title(path: Path) -> str:
-    stem = path.stem
-    number, _, rest = stem.partition(" ")
-    return f"Лабораторная работа {number}. {rest}"
+def strip_comments(text: str) -> str:
+    parts = text.split("%%")
+    if len(parts) % 2 == 0:
+        print("  предупреждение: нечётное число разделителей комментариев", file=sys.stderr)
+    kept = [part for index, part in enumerate(parts) if index % 2 == 0]
+    return "".join(kept)
 
 
-def set_run_font(run, size: int, bold: bool = False, italic: bool = False, color=None) -> None:
+def renumber_figures(lines: list[str], start: int) -> tuple[list[str], int]:
+    captions = [CAPTION_FULL_RE.match(line.strip()) for line in lines]
+    old_numbers = [int(m.group(1)) for m in captions if m]
+    mapping = {old: start + offset for offset, old in enumerate(old_numbers)}
+
+    def replace_ref(match: re.Match) -> str:
+        prefix, case, number = match.group(1), match.group(2), int(match.group(3))
+        new_number = mapping.get(number)
+        if new_number is None:
+            return match.group(0)
+        return f"{prefix}{case} {new_number}"
+
+    result: list[str] = []
+    for line in lines:
+        stripped = line.strip()
+        caption = CAPTION_FULL_RE.match(stripped)
+        if caption:
+            new_number = mapping[int(caption.group(1))]
+            result.append(f"Рисунок {new_number} {caption.group(2)} {caption.group(3)}")
+            continue
+        result.append(FIGURE_REF_RE.sub(replace_ref, line))
+    return result, start + len(old_numbers)
+
+
+def set_run_font(run, size: int, bold: bool = False, color=None) -> None:
     run.font.name = FONT
     run.font.size = Pt(size)
-    run.bold = bold
-    run.italic = italic
+    run.font.bold = bold
+    run.font.italic = False
     if color is not None:
         run.font.color.rgb = color
     rpr = run._element.get_or_add_rPr()
@@ -90,24 +117,25 @@ def configure_styles(doc: Document) -> None:
     normal = doc.styles["Normal"]
     normal.font.name = FONT
     normal.font.size = Pt(14)
+    normal.font.italic = False
     normal.element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
     pf = normal.paragraph_format
     pf.line_spacing_rule = WD_LINE_SPACING.ONE_POINT_FIVE
     pf.space_after = Pt(0)
     pf.first_line_indent = Cm(1.25)
+    pf.left_indent = Cm(0)
     pf.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
 
     specs = {
-        "Heading 1": (16, True, WD_ALIGN_PARAGRAPH.CENTER, Cm(0), 18, 12),
-        "Heading 2": (14, True, WD_ALIGN_PARAGRAPH.LEFT, Cm(1.25), 12, 6),
-        "Heading 3": (14, True, WD_ALIGN_PARAGRAPH.LEFT, Cm(1.25), 10, 6),
+        "Heading 1": (16, WD_ALIGN_PARAGRAPH.LEFT, Cm(0), 0, 10),
+        "Heading 2": (14, WD_ALIGN_PARAGRAPH.LEFT, Cm(1.25), 8, 6),
     }
-    for name, (size, bold, align, indent, before, after) in specs.items():
+    for name, (size, align, indent, before, after) in specs.items():
         style = doc.styles[name]
         style.font.name = FONT
         style.font.size = Pt(size)
-        style.font.bold = bold
-        style.font.italic = name == "Heading 3"
+        style.font.bold = True
+        style.font.italic = False
         style.font.color.rgb = RGBColor(0, 0, 0)
         rpr = style.element.get_or_add_rPr()
         rfonts = rpr.find(qn("w:rFonts"))
@@ -119,19 +147,11 @@ def configure_styles(doc: Document) -> None:
         spf = style.paragraph_format
         spf.alignment = align
         spf.first_line_indent = indent
+        spf.left_indent = Cm(0)
         spf.space_before = Pt(before)
         spf.space_after = Pt(after)
         spf.line_spacing_rule = WD_LINE_SPACING.ONE_POINT_FIVE
         spf.keep_with_next = True
-
-    for name in ("List Bullet", "List Number"):
-        style = doc.styles[name]
-        style.font.name = FONT
-        style.font.size = Pt(14)
-        style.paragraph_format.line_spacing_rule = WD_LINE_SPACING.ONE_POINT_FIVE
-        style.paragraph_format.space_after = Pt(0)
-        style.paragraph_format.first_line_indent = Cm(0)
-        style.paragraph_format.left_indent = Cm(1.25)
 
 
 def setup_page(doc: Document) -> None:
@@ -182,7 +202,7 @@ def add_toc(doc: Document) -> None:
 
     paragraph = doc.add_paragraph()
     paragraph.paragraph_format.first_line_indent = Cm(0)
-    add_field(paragraph, r'TOC \o "1-3" \h \z \u', "Нажмите F9, чтобы построить содержание")
+    add_field(paragraph, r'TOC \o "1-2" \h \z \u', "Нажмите F9, чтобы построить содержание")
 
 
 def add_title_page(doc: Document) -> None:
@@ -228,21 +248,24 @@ def add_intro(doc: Document) -> None:
     doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
     doc.add_heading(INTRO_TITLE, level=1)
     for text in INTRO_TEXT:
-        doc.add_paragraph(text)
+        add_body(doc, text)
     for item in INTRO_ITEMS:
-        paragraph = doc.add_paragraph(style="List Bullet")
-        set_run_font(paragraph.add_run(item), 14)
+        add_bullet(doc, item)
 
 
-def image_width(name: str, path: Path):
+def image_width(path: Path):
     with Image.open(path) as image:
         width_px, height_px = image.size
         dpi_value = image.info.get("dpi", (96, 96))[0] or 96
     dpi_value = min(max(float(dpi_value), 72.0), 300.0)
     width_cm = width_px / dpi_value * 2.54
-    width_cm = min(width_cm, MAX_IMAGE_WIDTH_CM)
-    width_cm = max(width_cm, 6.0)
-    return Cm(width_cm)
+    height_cm = height_px / dpi_value * 2.54
+    scale = min(
+        1.0,
+        MAX_IMAGE_WIDTH_CM / width_cm if width_cm else 1.0,
+        MAX_IMAGE_HEIGHT_CM / height_cm if height_cm else 1.0,
+    )
+    return Cm(max(width_cm * scale, 5.0))
 
 
 def prepare_image(name: str) -> Path | None:
@@ -267,7 +290,6 @@ def add_missing_placeholder(doc: Document, name: str) -> None:
     set_run_font(
         paragraph.add_run(f"место для скриншота: {name}"),
         11,
-        italic=True,
         color=RGBColor(0x90, 0x90, 0x90),
     )
 
@@ -281,9 +303,9 @@ def add_image(doc: Document, name: str) -> bool:
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
     paragraph.paragraph_format.first_line_indent = Cm(0)
     paragraph.paragraph_format.space_before = Pt(6)
-    paragraph.paragraph_format.space_after = Pt(6)
+    paragraph.paragraph_format.space_after = Pt(4)
     paragraph.paragraph_format.keep_with_next = True
-    paragraph.add_run().add_picture(str(path), width=image_width(name, path))
+    paragraph.add_run().add_picture(str(path), width=image_width(path))
     return True
 
 
@@ -291,7 +313,7 @@ def add_caption(doc: Document, text: str) -> None:
     paragraph = doc.add_paragraph()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
     paragraph.paragraph_format.first_line_indent = Cm(0)
-    paragraph.paragraph_format.space_after = Pt(12)
+    paragraph.paragraph_format.space_after = Pt(10)
     set_run_font(paragraph.add_run(text), 12)
 
 
@@ -301,32 +323,26 @@ def add_body(doc: Document, text: str) -> None:
 
 
 def add_bullet(doc: Document, text: str) -> None:
-    paragraph = doc.add_paragraph(style="List Bullet")
-    set_run_font(paragraph.add_run(text), 14)
+    paragraph = doc.add_paragraph()
+    set_run_font(paragraph.add_run(f"— {text}"), 14)
 
 
 def add_numbered(doc: Document, text: str) -> None:
     paragraph = doc.add_paragraph()
-    paragraph.paragraph_format.first_line_indent = Cm(0)
-    paragraph.paragraph_format.left_indent = Cm(1.25)
     set_run_font(paragraph.add_run(text), 14)
 
 
-HEADING_ALIASES = {"ВВЕДЕНИЕ": "Введение", "ЗАКЛЮЧЕНИЕ": "Заключение"}
-
-
-def render_lab(doc: Document, path: Path, stats: dict) -> None:
+def render_lab(doc: Document, path: Path, number: int, lines: list[str], stats: dict) -> None:
     doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
-    doc.add_heading(lab_title(path), level=1)
 
-    lines = path.read_text(encoding="utf-8").splitlines()
-    skip_h1 = any(line.startswith("# ") for line in lines)
+    title = path.stem.split(" ", 1)[1]
+    doc.add_heading(f"{number} {title}", level=1)
 
+    subsection = 0
     for raw in lines:
-        line = raw.rstrip()
-        if not line:
+        stripped = raw.strip()
+        if not stripped:
             continue
-        stripped = line.strip()
 
         image_match = IMAGE_RE.match(stripped)
         if image_match:
@@ -343,15 +359,16 @@ def render_lab(doc: Document, path: Path, stats: dict) -> None:
             continue
 
         if stripped.startswith("### "):
-            doc.add_heading(stripped[4:].strip(), level=3)
+            subsection += 1
+            doc.add_heading(f"{number}.{subsection} {stripped[4:].strip()}", level=2)
             continue
         if stripped.startswith("## "):
-            doc.add_heading(HEADING_ALIASES.get(stripped[3:].strip(), stripped[3:].strip()), level=2)
+            heading = stripped[3:].strip()
+            if heading.lower() == "ход работы":
+                continue
+            doc.add_heading(heading.capitalize(), level=2)
             continue
         if stripped.startswith("# "):
-            if skip_h1:
-                continue
-            doc.add_heading(stripped[2:].strip(), level=1)
             continue
 
         if stripped.startswith(("- ", "* ")):
@@ -375,14 +392,20 @@ def main() -> None:
     update_fields = OxmlElement("w:updateFields")
     update_fields.set(qn("w:val"), "true")
     doc.settings.element.append(update_fields)
+
     add_title_page(doc)
     doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
     add_toc(doc)
     add_intro(doc)
 
     stats = {"images": 0, "placeholders": 0, "missing": []}
-    for path in lab_source_files():
-        render_lab(doc, path, stats)
+    figure_counter = 1
+
+    for number, path in enumerate(lab_files(), start=1):
+        text = strip_comments(path.read_text(encoding="utf-8"))
+        lines = [line.rstrip() for line in text.splitlines()]
+        lines, figure_counter = renumber_figures(lines, figure_counter)
+        render_lab(doc, path, number, lines, stats)
 
     doc.save(OUTPUT)
 
@@ -390,9 +413,8 @@ def main() -> None:
     print(f"Файл: {OUTPUT.relative_to(ROOT)}")
     print(f"Размер: {size_mb:.1f} МБ")
     print(f"Вставлено рисунков: {stats['images']}")
-    print(f"Заглушек вместо рисунков: {stats['placeholders']}")
-    for name in stats["missing"]:
-        print(f"  нет файла: {name}")
+    print(f"Заглушек: {stats['placeholders']}")
+    print(f"Последний номер рисунка: {figure_counter - 1}")
 
 
 if __name__ == "__main__":
