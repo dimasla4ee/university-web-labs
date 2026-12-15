@@ -2,7 +2,6 @@
 -- PostgreSQL database dump
 --
 
-\restrict Bua4eXPzKkaS26kdlrFC4JcESzSAk85t3aQB9b5Ljz2qhNBJeOQHup5kuRVjAO1
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.11
@@ -12,7 +11,6 @@
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -584,7 +582,6 @@ GRANT ALL ON SCHEMA public TO cinema_app;
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Bua4eXPzKkaS26kdlrFC4JcESzSAk85t3aQB9b5Ljz2qhNBJeOQHup5kuRVjAO1
 
 --
 -- Name: users; Type: TABLE; Schema: public; Owner: cinema_app
