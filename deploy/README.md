@@ -67,6 +67,12 @@ cd backend
 DB_HOST=127.0.0.1 python testing/seed_users.py
 ```
 
+Если база была создана до появления таблицы users (скрипты из `docker-entrypoint-initdb.d` выполняются только на пустом каталоге данных), сначала примените миграцию:
+
+```bash
+docker compose -p cinema exec -T db psql -U cinema_app -d cinema_db < db/migrations/001_users.sql
+```
+
 Скрипт создаёт три учётные записи (`admin`, `anna.smirnova`, `guest`) с хэшами bcrypt и выводит пароли в консоль.
 
 ## 6. Проверка

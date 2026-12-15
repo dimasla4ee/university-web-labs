@@ -4,6 +4,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from asyncpg.exceptions import UndefinedTableError
+
 from app.database import db
 from app.security import hash_password
 
@@ -31,6 +33,15 @@ async def main():
                     username, email, hash_password(password), role,
                 )
                 print(f"{role:8} {username:15} {password}")
+    except UndefinedTableError:
+        print(
+            "Таблица users отсутствует: база создана до появления миграции.\n"
+            "Примените миграцию и повторите запуск:\n"
+            "  docker compose -p cinema exec -T db psql -U cinema_app -d cinema_db "
+            "< db/migrations/001_users.sql",
+            file=sys.stderr,
+        )
+        sys.exit(1)
     finally:
         await db.disconnect()
 
