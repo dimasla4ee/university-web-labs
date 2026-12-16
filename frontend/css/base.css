@@ -15,3 +15,6 @@ button,
 a {
     transition: var(--transition-theme);
 }
+[hidden] {
+    display: none !important;
+}
